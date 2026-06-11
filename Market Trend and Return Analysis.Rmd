@@ -1,0 +1,260 @@
+---
+title: "Market Trend and Return Analysis"
+author: "Gavin Lawson"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+# Project Overview
+
+This project analyzes SPY, an exchange-traded fund that tracks the S&P 500. The goal is to look at SPY's daily returns, summarize the average daily movement, measure daily volatility, and visualize how returns changed over time.
+
+---
+
+# Loading and Preparing SPY Data
+
+```{r}
+library(quantmod)
+library(zoo)
+
+getSymbols("SPY", src = "yahoo")
+
+head(SPY)
+
+chartSeries(SPY)
+
+spyclose <- Cl(SPY)
+
+head(spyclose)
+
+spyret <- dailyReturn(spyclose)
+
+head(spyret)
+```
+
+### Code Explanation
+
+The `library(quantmod)` line loads the `quantmod` package, which provides tools for downloading and working with financial market data.
+
+The `getSymbols("SPY", src = "yahoo")` line downloads SPY data from Yahoo Finance. SPY is the ticker symbol for an ETF that tracks the S&P 500. After this line runs, R creates an object called `SPY` that contains the historical price data.
+
+The `head(SPY)` line shows the first few rows of the SPY data. This is used to quickly check what the dataset looks like.
+
+The `chartSeries(SPY)` line creates a basic price chart for SPY.
+
+The `spyclose <- Cl(SPY)` line extracts the closing prices from the SPY data and stores them in a new object called `spyclose`. The closing price is the final trading price for each day.
+
+The `dailyReturn(spyclose)` line calculates the daily return from the closing prices. A daily return measures how much SPY increased or decreased from one trading day to the next.
+
+---
+
+# Summary of SPY Daily Returns
+
+```{r}
+mean(spyret)
+
+sd(spyret)
+```
+
+The mean daily return summarizes the average daily movement of SPY during the observed period. The standard deviation summarizes how much the daily returns vary around that average, which gives a basic measure of volatility. Together, these two values give a first look at both the typical return and the amount of risk or variability in the daily market movements.
+
+The mean daily return for SPY was 0.0004154156, or about 0.0415% per trading day. This means SPY had a small positive average daily return over the observed period. The standard deviation of daily returns was 0.01240027, or about 1.24% per trading day. This means SPY's daily returns varied much more day to day than the size of the average daily return. Overall, the market showed a small positive average return, but with substantial daily volatility.
+
+### Code Explanation
+
+The `mean(spyret)` line calculates the mean, or average, of the SPY daily returns. The mean is found by adding all the daily return values together and dividing by the number of daily returns. In this project, it gives the average daily return for SPY.
+
+The `sd(spyret)` line calculates the standard deviation of the SPY daily returns. Standard deviation measures how spread out the daily returns are around the mean. In this project, it gives a simple measure of volatility, or how much SPY tends to move from day to day.
+
+---
+
+# Distribution of SPY Daily Returns
+
+```{r}
+hist(spyret,
+     main = "Distribution of SPY Daily Returns",
+     xlab = "Daily Return",
+     breaks = 50)
+```
+
+The distribution of SPY daily returns is centered near zero, with most returns falling close to the average and fewer observations in the tails. This suggests that most daily market movements are small, while larger positive and negative days occur less frequently. Combined with the summary statistics, this shows that SPY had a small positive average daily return, but daily volatility was much larger than the average daily gain.
+
+### Code Explanation
+
+The `hist()` function creates a histogram. A histogram shows how often values fall into different ranges.
+
+In this section, `spyret` is the data being plotted. These are the SPY daily returns.
+
+The `main` argument sets the title of the histogram. The `xlab` argument labels the x-axis as daily return. The `breaks = 50` argument tells R to use 50 bins, which gives a more detailed view of the distribution.
+
+This plot helps show whether most returns are close to zero and whether there are larger positive or negative return days in the tails of the distribution.
+
+---
+
+# SPY Daily Returns Over Time
+
+```{r}
+spyretdf <- data.frame(date = index(spyret),
+                       ret = as.numeric(spyret))
+
+plot(spyretdf$date,
+     spyretdf$ret,
+     type = "l",
+     main = "Time Series Plot of SPY Daily Returns",
+     ylab = "Daily Return",
+     xlab = "Date",
+     col = "gray40")
+
+abline(h = 0, col = "blue", lty = 2, lwd = 3)
+```
+
+This time series plot displays SPY daily returns from 2007 to 2026. The blue dashed horizontal line represents a daily return of zero, separating positive return days from negative return days.
+
+Most returns are concentrated near zero, which shows that SPY usually experienced small daily movements. However, the plot also contains several large positive and negative spikes, representing days with unusually large market moves. These spikes are important because they show that daily returns are not equally volatile across time.
+
+Overall, the plot suggests that SPY had periods of relatively calm market behavior and periods of much higher volatility. This supports the idea that market returns are noisy and that volatility changes over time.
+
+### Code Explanation
+
+The return data was first converted into a regular data frame using `data.frame()`. The `index(spyret)` part extracts the dates from the SPY return object, while `as.numeric(spyret)` converts the return values into regular numeric values. This makes the data easier to plot using base R.
+
+The `plot()` function creates the time series plot by placing the dates on the x-axis and the daily returns on the y-axis. The argument `type = "l"` tells R to draw the returns as a line over time. The `col = "gray40"` argument makes the return line gray so the reference line is easier to see.
+
+The `abline()` function adds a horizontal reference line at zero. In this plot, `h = 0` means the line is placed at a daily return of zero. The color was changed to blue, and the dashed line style helps separate the reference line from the return data.
+
+---
+
+# Current Takeaway
+
+This first stage of the analysis shows that SPY had a small positive average daily return over the observed period, but the daily volatility was much larger than the average daily gain. The histogram and time series plot both show that most daily returns were close to zero, while larger spikes occurred during more volatile periods.
+
+This supports an important market idea: even when the long-run average return is positive, short-term daily returns can still be noisy and unpredictable.
+
+
+
+
+---
+
+# Rolling Volatility of SPY Daily Returns
+
+```{r}
+spyretdf$rollvol <- zoo::rollapply(spyretdf$ret,
+                                   width = 30,
+                                   FUN = sd,
+                                   fill = NA,
+                                   align = "right")
+
+plot(spyretdf$date,
+     spyretdf$rollvol,
+     type = "l",
+     main = "30-Day Rolling Volatility of SPY Daily Returns",
+     ylab = "Rolling Standard Deviation",
+     xlab = "Date",
+     col = "darkgreen")
+```
+
+The rolling volatility plot shows how SPY's daily return variability changed over time. Instead of calculating one standard deviation for the entire dataset, this plot calculates the standard deviation over moving 30-day windows. This means each point on the plot summarizes how spread out SPY's daily returns were during the most recent 30 trading days.
+
+The plot shows several periods where volatility increased sharply. The largest spikes appear around the 2008-2009 financial crisis period and around the 2020 market shock, with another smaller increase later in the series. These spikes mean that SPY's daily returns were moving much more than usual during those periods.
+
+This adds more detail to the earlier standard deviation result. The overall daily standard deviation was about 1.24%, but the rolling volatility plot shows that volatility was not always near that level. Some periods were calmer, while other periods had much higher short-term risk. Overall, this supports the idea that market risk changes over time rather than staying constant.
+
+### Code Explanation
+
+The `zoo::rollapply()` function applies a calculation across a moving window of data. In this section, it calculates the standard deviation of SPY daily returns over rolling 30-day windows.
+
+The `width = 30` argument tells R to use 30 trading days at a time. The `FUN = sd` argument tells R to calculate the standard deviation inside each 30-day window. Standard deviation measures how spread out values are from their average, so here it measures how much SPY's daily returns varied during each 30-day period.
+
+The `fill = NA` argument fills the early values with missing values because there are not enough prior days to calculate a full 30-day rolling window at the beginning. The `align = "right"` argument lines up each rolling volatility value with the final date in its 30-day window.
+
+The result is stored in a new column called `rollvol`. The `plot()` function then graphs the rolling volatility values over time, with date on the x-axis and rolling standard deviation on the y-axis.
+
+
+---
+
+# Cumulative Growth of SPY
+
+```{r}
+spyretdf$cumgrowth <- cumprod(1 + spyretdf$ret)
+
+plot(spyretdf$date,
+     spyretdf$cumgrowth,
+     type = "l",
+     main = "Cumulative Growth of $1 Invested in SPY",
+     ylab = "Growth of $1",
+     xlab = "Date",
+     col = "purple")
+```
+
+This plot shows the cumulative growth of one dollar invested in SPY over the observed time period. Instead of looking at each daily return by itself, this plot compounds the daily returns to show how an investment would have grown if it stayed invested.
+
+The plot shows that SPY increased substantially over the long run, but the path was not smooth. There are clear drops during stressful market periods, followed by recoveries and continued growth. This connects back to the earlier analysis: SPY had a small positive average daily return, but the daily path included volatility, drawdowns, and changing risk over time.
+
+This is important because daily returns can look noisy when viewed one day at a time, but cumulative growth shows the long-term effect of those returns compounding together.
+
+### Code Explanation
+
+The `1 + spyretdf$ret` part converts each daily return into a growth multiplier. For example, a daily return of `0.01` becomes `1.01`, meaning the investment keeps its original value and gains 1%. A daily return of `-0.02` becomes `0.98`, meaning the investment keeps 98% of its value after losing 2%.
+
+The `cumprod()` function calculates the cumulative product of those daily growth multipliers. This means R keeps multiplying each day's growth multiplier by all the previous ones. In this project, that creates a running value showing how one dollar would have grown over time if it remained invested in SPY.
+
+The result is stored in a new column called `cumgrowth`. The `plot()` function then graphs the cumulative growth over time, with date on the x-axis and the growth of one dollar on the y-axis.
+
+Overall, this code turns daily returns into a long-term investment growth path.
+
+---
+
+# Simple Linear Trend in SPY Cumulative Growth
+
+```{r}
+spyretdf$timeindex <- 1:nrow(spyretdf)
+
+trendmod <- lm(cumgrowth ~ timeindex, data = spyretdf)
+
+summary(trendmod)
+
+plot(spyretdf$date,
+     spyretdf$cumgrowth,
+     type = "l",
+     main = "Linear Trend in Cumulative Growth of SPY",
+     ylab = "Growth of $1",
+     xlab = "Date",
+     col = "purple")
+
+lines(spyretdf$date,
+      fitted(trendmod),
+      col = "blue",
+      lwd = 2)
+```
+
+This section fits a simple linear regression model to summarize the overall trend in SPY cumulative growth. The response variable is cumulative growth, and the predictor is a time index. The time index simply counts the trading days from the beginning of the dataset to the end.
+
+The blue line represents the fitted linear trend from the regression model. This line is not meant to perfectly predict the stock market. Instead, it gives a simple straight-line summary of the long-run direction of SPY cumulative growth.
+
+The plot shows that SPY cumulative growth increased over the long run, but the actual path was not a straight line. There were periods of decline, recovery, and faster growth. This shows why a linear regression line can summarize the general trend, but it does not capture all of the short-term market movement.
+
+### Code Explanation
+
+The `spyretdf$timeindex <- 1:nrow(spyretdf)` line creates a new column called `timeindex`. The `1:nrow(spyretdf)` part creates a sequence from 1 to the number of rows in the data. Each row represents one trading day, so this gives each trading day a simple time number.
+
+The `lm(cumgrowth ~ timeindex, data = spyretdf)` line fits a linear model. The `cumgrowth ~ timeindex` part means cumulative growth is being explained by the time index. In plain English, this asks whether cumulative growth tends to increase or decrease as time moves forward.
+
+The `summary(trendmod)` line prints the regression output. This includes the estimated intercept, estimated slope, p-values, and other model information.
+
+The `plot()` function graphs the actual cumulative growth of SPY over time. The `lines()` function then adds the fitted regression line to the existing plot. The `fitted(trendmod)` part gives the predicted cumulative growth values from the linear model.
+
+Overall, this code fits a straight-line trend to SPY cumulative growth and adds that trend line to the plot.
+
+### Linear Trend Model Interpretation
+
+The simple linear trend model uses `timeindex` to explain SPY cumulative growth. In this model, cumulative growth is the response variable, and time is the predictor variable. The model fits one straight line to summarize the overall long-run direction of SPY cumulative growth.
+
+The estimated slope for `timeindex` was about 0.0007499. This means that for each additional trading day, the fitted regression line increases by about 0.0007499 cumulative-growth units. This does not mean SPY increased by that exact amount every day. Instead, it means the straight-line trend summary moved upward at that rate.
+
+The p-value for `timeindex` was less than 2e-16, which is much smaller than 0.05. This gives strong evidence against the null hypothesis that the slope is 0. In plain English, the model provides strong evidence that SPY cumulative growth had a positive linear trend over the observed time period.
+
+The R-squared value was about 0.8556, meaning the model explained about 85.6% of the variation in cumulative growth. This suggests that time captured a large part of the long-run upward movement in SPY. However, this model should still be viewed as a simple trend summary, not a trading or forecasting model. The actual market path moved above and below the fitted line, so the regression line does not capture every short-term dip, recovery, or volatility period.
